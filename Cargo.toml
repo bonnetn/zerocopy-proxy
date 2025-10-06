@@ -5,7 +5,7 @@ edition = "2024"
 description = "An HTTP proxy that uses splice/ktls"
 license = "MIT"
 repository = "https://github.com/bonnetn/zerocopy-proxy"
-
+publish = false
 
 [dependencies]
 ktls = "6.0.2"
