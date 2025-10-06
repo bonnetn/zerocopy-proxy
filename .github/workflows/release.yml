@@ -1,0 +1,60 @@
+name: Release
+on:
+  push:
+    branches: ["main"]
+    tags:
+      - "v*"
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  linux-build:
+    name: Linux build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4
+        with:
+          submodules: "true"
+      - uses: actions-rust-lang/setup-rust-toolchain@2fcdc490d667999e01ddbbf0f2823181beef6b39 # v1
+        with:
+          target: x86_64-unknown-linux-musl
+      - uses: actions-rust-lang/setup-rust-toolchain@2fcdc490d667999e01ddbbf0f2823181beef6b39 # v1
+        with:
+          target: aarch64-unknown-linux-musl
+      - uses: taiki-e/setup-cross-toolchain@v1
+        with:
+          target: aarch64-unknown-linux-musl
+      - name: Build Intel
+        run: cargo build --release --target x86_64-unknown-linux-musl --verbose
+      - name: Build Arm
+        run: cargo build --release --target aarch64-unknown-linux-musl --verbose
+      - name: Prepare artifact
+        run: |
+          mkdir artifacts
+          cp target/x86_64-unknown-linux-musl/release/ext-proc-load-tester artifacts/ext-proc-load-tester-x86_64-unknown-linux-musl
+          cp target/aarch64-unknown-linux-musl/release/ext-proc-load-tester artifacts/ext-proc-load-tester-aarch64-unknown-linux-musl
+      - name: Upload artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-build-artifacts
+          path: artifacts/*
+  release:
+    name: Create GitHub Release
+    needs:
+      - linux-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      discussions: write
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: linux-build-artifacts
+          path: ./linux-artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@6cbd405e2c4e67a21c47fa9e383d020e4e28b836 # v2
+        with:
+          files: |
+            linux-artifacts/ext-proc-load-tester-x86_64-unknown-linux-musl
+            linux-artifacts/ext-proc-load-tester-aarch64-unknown-linux-musl
